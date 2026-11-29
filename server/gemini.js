@@ -6,6 +6,25 @@ import { MAX_ITERATIONS, Recorder, SYSTEM_PROMPT, buildPlan, contextLine, planCo
 const textOf = (content) =>
   (content?.parts || []).filter((p) => typeof p.text === "string" && !p.thought).map((p) => p.text).join("").trim();
 
+// Vertex AI occasionally refuses single requests from trial billing accounts with a 403
+// ("Access requires an eligible paid billing account"), and the same request succeeds moments
+// later. Retry those, rate limits and server errors a few times so one refusal doesn't end a plan.
+const RETRY_DELAYS_MS = [800, 2000, 4000];
+export const isTransient = (err) =>
+  err?.status === 429 || err?.status >= 500 ||
+  (err?.status === 403 && /eligible paid billing account/i.test(err?.message || ""));
+
+export async function generateWithRetry(ai, request, { delays = RETRY_DELAYS_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await ai.models.generateContent(request);
+    } catch (err) {
+      if (attempt >= delays.length || !isTransient(err)) throw err;
+      await sleep(delays[attempt]);
+    }
+  }
+}
+
 /**
  * Run one plan. `ai` is a GoogleGenAI client (or a fake in tests). Calls onEvent with the
  * same UI events as the browser client: tool_call, tool_result, plan, text, usage, error, done.
@@ -28,7 +47,7 @@ export async function runGeminiPlan({ ai, model, label = model, request, start, 
   let finalText = "";
 
   for (let turn = 0; turn < MAX_ITERATIONS; turn++) {
-    const resp = await ai.models.generateContent({ model, contents, config });
+    const resp = await generateWithRetry(ai, { model, contents, config });
     usage.input_tokens += resp.usageMetadata?.promptTokenCount || 0;
     usage.output_tokens += (resp.usageMetadata?.candidatesTokenCount || 0) + (resp.usageMetadata?.thoughtsTokenCount || 0);
 

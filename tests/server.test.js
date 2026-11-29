@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 process.env.ACCESS_CODE = "test-code";
 process.env.PLANS_PER_IP_PER_HOUR = "2";
-const { runGeminiPlan } = await import("../server/gemini.js");
+const { generateWithRetry, isTransient, runGeminiPlan } = await import("../server/gemini.js");
 const { server, takeSlot } = await import("../server/index.js");
 const { addDays, tonight } = await import("../js/time.js");
 
@@ -69,4 +69,29 @@ test("server checks the access code and CORS origin", async () => {
   } finally {
     server.close();
   }
+});
+
+test("Gemini calls retry transient refusals but not real errors", async () => {
+  const billing = Object.assign(new Error('{"error":{"code":403,"message":"Access requires an eligible paid billing account in a supported region"}}'), { status: 403 });
+  const denied = Object.assign(new Error("Permission 'aiplatform.endpoints.predict' denied"), { status: 403 });
+  assert.equal(isTransient(billing), true);
+  assert.equal(isTransient({ status: 429 }), true);
+  assert.equal(isTransient({ status: 503 }), true);
+  assert.equal(isTransient(denied), false);
+  assert.equal(isTransient({ status: 400 }), false);
+
+  let calls = 0;
+  const flaky = { models: { generateContent: async () => { calls++; if (calls < 3) throw billing; return "ok"; } } };
+  assert.equal(await generateWithRetry(flaky, {}, { sleep: async () => {} }), "ok");
+  assert.equal(calls, 3);
+
+  calls = 0;
+  const broken = { models: { generateContent: async () => { calls++; throw denied; } } };
+  await assert.rejects(generateWithRetry(broken, {}, { sleep: async () => {} }), /denied/);
+  assert.equal(calls, 1, "a real permission error is not retried");
+
+  calls = 0;
+  const down = { models: { generateContent: async () => { calls++; throw billing; } } };
+  await assert.rejects(generateWithRetry(down, {}, { sleep: async () => {} }), /billing/);
+  assert.equal(calls, 4, "gives up after three retries");
 });

@@ -88,7 +88,7 @@ server for the page.
 git clone https://github.com/Sia-Xie-July/StarCrew.git
 cd StarCrew
 npm install
-npm test                      # 43 tests, about 10 s
+npm test                      # 44 tests, about 10 s
 python3 -m http.server 8000   # then open http://localhost:8000
 ```
 
@@ -159,7 +159,7 @@ Browser (or the Cloud Run API for access-code users)
 | Day-of re-check | `js/recheck.js` | Compares a saved plan with a fresh forecast (worse = verdict lost, +20 cloud points, or confidence fell to low) and finds a backup under the same constraints that is better by at least half a clear dark hour |
 | Shared agent core | `js/core.js` | System prompt, tool definitions, call recorder, and `buildPlan`, which verifies picks against the tools and the constraints |
 | Claude agent | `js/agent.js` | Claude Opus 5.5 with the SDK tool runner, effort `medium`, server-side refusal fallback; runs in the browser |
-| Gemini API | `server/index.js`, `server/gemini.js` | Node HTTP server for Cloud Run: access code, CORS, rate limits; Gemini function-calling loop on Vertex AI |
+| Gemini API | `server/index.js`, `server/gemini.js` | Node HTTP server for Cloud Run: access code, CORS, rate limits; Gemini function-calling loop on Vertex AI, with retries for transient refusals (429, 5xx, and the intermittent 403 Vertex AI returns to trial billing accounts) |
 | UI | `index.html`, `js/app.js`, `js/ui-crew.js`, `css/style.css` | Sign-in, live progress, pick cards, detail view, crew panel, rule-out sites, saved plan and re-check |
 | Evaluation | `eval/` | Data download, backtest, results |
 
@@ -181,7 +181,7 @@ Browser (or the Cloud Run API for access-code users)
 
 ## Tests
 
-`npm test` runs 43 tests with Node's built-in runner. Weather-dependent tests use a fake forecast
+`npm test` runs 44 tests with Node's built-in runner. Weather-dependent tests use a fake forecast
 service and a fixed new-Moon week, so they are deterministic and need no key or credit.
 
 | File | Covers |
@@ -192,7 +192,7 @@ service and a fixed new-Moon week, so they are deterministic and need no key or 
 | `tests/group.test.js` | Two friends with one car: a feasible crew and nearly identical infeasible ones (seats, no shared night), drive reach, car assignment, model picks that break crew constraints |
 | `tests/recheck.test.js` | Still good, worse with a same-night backup, worse with a next-night backup, nothing good (postpone), no clearly better option (keep the plan), forecast unavailable, past plans, crew re-check |
 | `tests/agent.test.js` | Claude agent loop against a scripted fake API; local (Ollama) headers; fallback picks |
-| `tests/server.test.js` | Gemini agent loop against a fake client; access code, CORS, rate limits |
+| `tests/server.test.js` | Gemini agent loop against a fake client; access code, CORS, rate limits; retrying transient Vertex AI refusals |
 
 ## Limitations
 
