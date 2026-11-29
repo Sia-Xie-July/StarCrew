@@ -1,0 +1,35 @@
+{
+  "start": "2025-11-15",
+  "end": "2026-11-14",
+  "leads_days": [
+    1,
+    2,
+    3
+  ],
+  "models": [
+    "gfs_seamless",
+    "ecmwf_ifs025",
+    "icon_seamless"
+  ],
+  "origin": {
+    "label": "Cambridge, MA",
+    "lat": 42.3601,
+    "lon": -71.0942
+  },
+  "max_drive_minutes": 120,
+  "sites": [
+    "blue-hills",
+    "halibut-point",
+    "douglas",
+    "wachusett",
+    "myles-standish",
+    "pack-monadnock",
+    "bear-brook",
+    "harvard-forest"
+  ],
+  "fetched": "2026-11-29T23:44:03.374Z",
+  "sources": {
+    "forecasts": "https://previous-runs-api.open-meteo.com/v1/forecast (cloud_cover_previous_dayN)",
+    "observed": "https://archive-api.open-meteo.com/v1/archive (ERA5 reanalysis)"
+  }
+}

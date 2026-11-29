@@ -53,9 +53,20 @@ export function estimateDriveMinutes(startLat, startLon, s) {
   return Math.round((km / AVG_SPEED_KMH) * 60 + OVERHEAD_MIN);
 }
 
-export function sitesWithin(startLat, startLon, maxDriveMinutes) {
+// Estimates within this share of the limit are flagged: a rough estimate could exceed the limit.
+export const NEAR_LIMIT_SHARE = 0.9;
+
+export const nearLimit = (minutes, maxDriveMinutes) => minutes >= maxDriveMinutes * NEAR_LIMIT_SHARE;
+
+/** Sites within the drive limit, closest first. `exclude` lists site ids the user ruled out. */
+export function sitesWithin(startLat, startLon, maxDriveMinutes, exclude = []) {
+  const skip = new Set(exclude);
   return SITES
-    .map((s) => ({ ...s, drive_minutes_est: estimateDriveMinutes(startLat, startLon, s) }))
+    .filter((s) => !skip.has(s.id))
+    .map((s) => {
+      const minutes = estimateDriveMinutes(startLat, startLon, s);
+      return { ...s, drive_minutes_est: minutes, near_limit: nearLimit(minutes, maxDriveMinutes) };
+    })
     .filter((s) => s.drive_minutes_est <= maxDriveMinutes)
     .sort((a, b) => a.drive_minutes_est - b.drive_minutes_est);
 }

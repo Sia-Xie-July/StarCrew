@@ -105,8 +105,45 @@
           <button id="plan-btn" class="primary">Plan with Claude</button>
           <button id="forecast-btn" class="secondary">Forecast only (free)</button>
         </div>
-        <p id="guest-note" class="muted small" hidden>You're exploring without a key, so only the free forecast works.
+        <p id="guest-note" class="muted small" hidden>You're exploring without a key, so only the free forecast and crew check work.
           <button class="link" id="to-signin">Connect a key</button> to use the AI planner.</p>
+
+        <details id="crew-box" class="options">
+          <summary><h3>Planning for a group?</h3><span class="muted small" id="crew-count">Add each person's start point, car seats and free nights.</span></summary>
+          <div id="crew-rows" class="crew-rows"></div>
+          <div class="row">
+            <button id="crew-add" class="secondary small-btn">+ Add person</button>
+            <button id="crew-example" class="secondary small-btn">Load example: 2 friends, 1 car</button>
+            <button id="crew-clear" class="link">Clear crew</button>
+            <button id="crew-check" class="secondary">Check crew (free)</button>
+          </div>
+          <p class="muted small">Seats count everyone in the car, including the driver. Passengers meet their driver at the driver's start point.
+            When a crew is set, plans only use nights when everyone is free and sites every driver can reach within the max drive.</p>
+        </details>
+
+        <details id="exclude-box" class="options">
+          <summary><h3>Rule out sites</h3><span class="muted small" id="exclude-count">For example, a park that is gated at night.</span></summary>
+          <div id="exclude-list" class="exclude-list"></div>
+        </details>
+      </div>
+
+      <!-- Saved plan and day-of re-check -->
+      <div id="saved-panel" class="panel glass saved" hidden>
+        <div class="panel-head">
+          <h3>Saved plan</h3>
+          <div class="row tight-row">
+            <button id="recheck-btn" class="primary small-btn">Re-check now</button>
+            <button id="unsave-btn" class="link">Forget</button>
+          </div>
+        </div>
+        <p id="saved-summary" class="saved-summary"></p>
+        <div id="recheck-result"></div>
+      </div>
+
+      <!-- Free crew check -->
+      <div id="crew-panel" class="panel glass" hidden>
+        <h2>Crew check <span class="muted small">— no AI, constraints and forecast only</span></h2>
+        <div id="crew-result"></div>
       </div>
 
       <!-- Live progress while the agent works -->
@@ -121,7 +158,10 @@
           <div>
             <p class="eyebrow" id="result-source"></p>
             <h2 id="summary" class="summary"></h2>
+            <ul id="problems" class="problems" hidden></ul>
+            <p id="dropped" class="muted small" hidden></p>
           </div>
+          <button id="save-btn" class="secondary small-btn" hidden>Save top pick for a day-of re-check</button>
         </div>
 
         <div id="picks" class="picks"></div>
@@ -156,6 +196,7 @@
 
       <div class="panel glass" id="forecast-panel" hidden>
         <h2>Next 7 nights <span class="muted small" id="forecast-meta"></span></h2>
+        <p id="forecast-warning" class="warn-banner" hidden></p>
         <div class="table-wrap"><table id="forecast-table"></table></div>
         <p class="muted small">Usable hours = astronomical darkness with the Moon down (or under 15% lit).
           Cloud % is the mean of GFS, ECMWF and ICON over those hours; confidence comes from how much they agree.

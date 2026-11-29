@@ -5,8 +5,35 @@ const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
 export const MODELS = ["gfs_seamless", "ecmwf_ifs025", "icon_seamless"];
 export const MODEL_LABELS = { gfs_seamless: "GFS (US)", ecmwf_ifs025: "ECMWF (EU)", icon_seamless: "ICON (DE)" };
 const CACHE_TTL_MS = 30 * 60e3;
+const TIMEOUT_MS = 15000;
 
 const cache = new Map();
+
+/** Raised when no cloud forecast could be fetched (network error, timeout, bad response). */
+export class WeatherUnavailableError extends Error {
+  constructor(cause) {
+    super(`Cloud forecast unavailable: ${cause?.message || cause}`);
+    this.name = "WeatherUnavailableError";
+  }
+}
+
+// Swappable for tests (e.g. to simulate an outage). Defaults to the global fetch.
+let fetchImpl = (...args) => globalThis.fetch(...args);
+export const setFetch = (fn) => { fetchImpl = fn || ((...args) => globalThis.fetch(...args)); cache.clear(); };
+
+async function getJson(url, attempts = 2) {
+  let last;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const resp = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      return await resp.json();
+    } catch (err) {
+      last = err;
+    }
+  }
+  throw new WeatherUnavailableError(last);
+}
 
 /** One request for all points. Returns, per point, { model: Map(epoch ms -> cloud %) }. */
 export async function fetchCloudCover(points, days = 8) {
@@ -23,10 +50,11 @@ export async function fetchCloudCover(points, days = 8) {
     timeformat: "unixtime",
     timezone: "GMT",
   });
-  const resp = await fetch(`${FORECAST_URL}?${params}`);
-  if (!resp.ok) throw new Error(`Open-Meteo forecast failed (${resp.status})`);
-  let data = await resp.json();
+  let data = await getJson(`${FORECAST_URL}?${params}`);
   if (!Array.isArray(data)) data = [data];
+  if (data.length !== points.length || data.some((d) => !d?.hourly?.time)) {
+    throw new WeatherUnavailableError("unexpected response shape");
+  }
   const value = data.map((d) => parseHourly(d.hourly));
   cache.set(key, { at: Date.now(), value });
   return value;
@@ -72,9 +100,7 @@ export function cloudsInWindows(series, windows) {
 }
 
 export async function geocode(place, count = 5) {
-  const resp = await fetch(`${GEOCODE_URL}?${new URLSearchParams({ name: place, count: String(count) })}`);
-  if (!resp.ok) throw new Error(`Geocoding failed (${resp.status})`);
-  const data = await resp.json();
+  const data = await getJson(`${GEOCODE_URL}?${new URLSearchParams({ name: place, count: String(count) })}`);
   return (data.results || []).map((r) => ({
     name: r.name, region: r.admin1, country: r.country, lat: r.latitude, lon: r.longitude,
   }));

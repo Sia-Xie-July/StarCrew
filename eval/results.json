@@ -1,0 +1,142 @@
+{
+  "generated": "2026-11-29",
+  "period": {
+    "from": "2025-11-15",
+    "to": "2026-11-14",
+    "decision_days": 362
+  },
+  "setup": {
+    "origin": "Cambridge, MA",
+    "max_drive_minutes": 120,
+    "sites": [
+      "blue-hills",
+      "halibut-point",
+      "douglas",
+      "wachusett",
+      "myles-standish",
+      "pack-monadnock",
+      "bear-brook",
+      "harvard-forest"
+    ],
+    "leads_days": [
+      1,
+      2,
+      3
+    ],
+    "clear_threshold_pct": 30
+  },
+  "strategies": [
+    {
+      "key": "starcrew",
+      "label": "StarCrew (3 models)",
+      "quality": 3.2039502762430923,
+      "clear_rate": 0.5441988950276243
+    },
+    {
+      "key": "gfs_only",
+      "label": "Single model (GFS only)",
+      "quality": 3.0039226519337014,
+      "clear_rate": 0.4889502762430939
+    },
+    {
+      "key": "astronomy_only",
+      "label": "Darkness and Moon only (no weather)",
+      "quality": 1.9139226519337007,
+      "clear_rate": 0.27071823204419887
+    },
+    {
+      "key": "tonight_nearest",
+      "label": "Tonight, nearest dark site (Douglas State Forest)",
+      "quality": 1.7360220994475126,
+      "clear_rate": 0.2513812154696133
+    },
+    {
+      "key": "random",
+      "label": "Random night and site (average)",
+      "quality": 1.600921961325967,
+      "clear_rate": 0.26035911602209927
+    },
+    {
+      "key": "oracle",
+      "label": "Perfect hindsight (upper bound)",
+      "quality": 3.711629834254144,
+      "clear_rate": 0.6740331491712708
+    }
+  ],
+  "comparisons": [
+    {
+      "baseline": "gfs_only",
+      "mean": 0.20002762430939242,
+      "lo": 0.08953038674033154,
+      "hi": 0.31685082872928155
+    },
+    {
+      "baseline": "astronomy_only",
+      "mean": 1.2900276243093922,
+      "lo": 1.0562707182320443,
+      "hi": 1.5313259668508281
+    },
+    {
+      "baseline": "tonight_nearest",
+      "mean": 1.46792817679558,
+      "lo": 1.2422375690607732,
+      "hi": 1.6960220994475133
+    },
+    {
+      "baseline": "random",
+      "mean": 1.6030283149171267,
+      "lo": 1.4244555709023938,
+      "hi": 1.7768232044198893
+    }
+  ],
+  "decisions": {
+    "days": 362,
+    "go_days": 157,
+    "go_precision": 0.8853503184713376,
+    "no_good_days": 95,
+    "no_good_correct": 0.9789473684210527,
+    "days_with_any_clear_option": 245
+  },
+  "calibration": {
+    "by_confidence": {
+      "high": {
+        "n": 2682,
+        "mae": 7.641050669508913,
+        "forecast_clear_n": 732,
+        "p_clear_given_forecast_clear": 0.912568306010929
+      },
+      "medium": {
+        "n": 1165,
+        "mae": 16.316977954488703,
+        "forecast_clear_n": 393,
+        "p_clear_given_forecast_clear": 0.7989821882951654
+      },
+      "low": {
+        "n": 2513,
+        "mae": 24.49338057780159,
+        "forecast_clear_n": 506,
+        "p_clear_given_forecast_clear": 0.7351778656126482
+      }
+    },
+    "by_lead": {
+      "1": {
+        "n": 2120,
+        "mae": 12.921609377694317,
+        "forecast_clear_n": 576,
+        "p_clear_given_forecast_clear": 0.8767361111111112
+      },
+      "2": {
+        "n": 2120,
+        "mae": 16.5278028317769,
+        "forecast_clear_n": 557,
+        "p_clear_given_forecast_clear": 0.8096947935368043
+      },
+      "3": {
+        "n": 2120,
+        "mae": 18.217777698367318,
+        "forecast_clear_n": 498,
+        "p_clear_given_forecast_clear": 0.7991967871485943
+      }
+    }
+  }
+}

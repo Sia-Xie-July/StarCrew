@@ -1,7 +1,7 @@
 // The StarCrew agent loop on Gemini (Vertex AI). Same prompt, tools and plan building as
 // the Claude client; only the request/response format differs.
 
-import { MAX_ITERATIONS, Recorder, SYSTEM_PROMPT, buildPlan, contextLine, toolSpecs } from "../js/core.js";
+import { MAX_ITERATIONS, Recorder, SYSTEM_PROMPT, buildPlan, contextLine, planContext, toolSpecs } from "../js/core.js";
 
 const textOf = (content) =>
   (content?.parts || []).filter((p) => typeof p.text === "string" && !p.thought).map((p) => p.text).join("").trim();
@@ -10,9 +10,10 @@ const textOf = (content) =>
  * Run one plan. `ai` is a GoogleGenAI client (or a fake in tests). Calls onEvent with the
  * same UI events as the browser client: tool_call, tool_result, plan, text, usage, error, done.
  */
-export async function runGeminiPlan({ ai, model, label = model, request, start, onEvent }) {
+export async function runGeminiPlan({ ai, model, label = model, request, start, maxDrive, exclude, crew, onEvent }) {
   const rec = new Recorder();
-  const specs = toolSpecs(rec, start);
+  const ctx = planContext({ start, maxDrive, exclude, crew });
+  const specs = toolSpecs(rec, ctx);
   const byName = Object.fromEntries(specs.map((t) => [t.name, t]));
   const config = {
     systemInstruction: SYSTEM_PROMPT,
@@ -22,7 +23,7 @@ export async function runGeminiPlan({ ai, model, label = model, request, start, 
       })),
     }],
   };
-  const contents = [{ role: "user", parts: [{ text: `${contextLine(start)}\n\nRequest: ${request}` }] }];
+  const contents = [{ role: "user", parts: [{ text: `${contextLine(ctx)}\n\nRequest: ${request}` }] }];
   const usage = { input_tokens: 0, output_tokens: 0 };
   let finalText = "";
 
@@ -60,7 +61,7 @@ export async function runGeminiPlan({ ai, model, label = model, request, start, 
     contents.push({ role: "user", parts: responses });
   }
 
-  const plan = await buildPlan(rec, start);
+  const plan = await buildPlan(rec, ctx);
   rec.drain().forEach(onEvent);
   onEvent({ type: "plan", plan });
   onEvent({ type: "text", text: finalText });

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="336" viewBox="0 0 760 336" font-family="Helvetica, Arial, sans-serif">
+  <rect width="760" height="336" fill="#0F1733"/>
+  <text x="20" y="32" fill="#F3EFE4" font-size="18" font-weight="bold">Clear dark hours per trip (362 decision days)</text>
+  <text x="288" y="77" fill="#C9D1E6" font-size="14" text-anchor="end">StarCrew</text>
+  <rect x="300" y="60" width="328.0" height="26" rx="4" fill="#F2C14E"/>
+  <text x="636.0233103355882" y="78" fill="#F3EFE4" font-size="14">3.20</text>
+  <text x="288" y="123" fill="#C9D1E6" font-size="14" text-anchor="end">Single model</text>
+  <rect x="300" y="106" width="307.5" height="26" rx="4" fill="#7FA6F0"/>
+  <text x="615.544302290099" y="124" fill="#F3EFE4" font-size="14">3.00</text>
+  <text x="288" y="169" fill="#C9D1E6" font-size="14" text-anchor="end">Darkness and Moon only</text>
+  <rect x="300" y="152" width="195.9" height="26" rx="4" fill="#7FA6F0"/>
+  <text x="503.9491221410974" y="170" fill="#F3EFE4" font-size="14">1.91</text>
+  <text x="288" y="215" fill="#C9D1E6" font-size="14" text-anchor="end">Tonight, nearest dark site</text>
+  <rect x="300" y="198" width="177.7" height="26" rx="4" fill="#7FA6F0"/>
+  <text x="485.735503605957" y="216" fill="#F3EFE4" font-size="14">1.74</text>
+  <text x="288" y="261" fill="#C9D1E6" font-size="14" text-anchor="end">Random night and site</text>
+  <rect x="300" y="244" width="163.9" height="26" rx="4" fill="#7FA6F0"/>
+  <text x="471.9038299804259" y="262" fill="#F3EFE4" font-size="14">1.60</text>
+  <text x="288" y="307" fill="#C9D1E6" font-size="14" text-anchor="end">Perfect hindsight</text>
+  <rect x="300" y="290" width="380.0" height="26" rx="4" fill="#6FCF97"/>
+  <text x="688" y="308" fill="#F3EFE4" font-size="14">3.71</text>
+</svg>

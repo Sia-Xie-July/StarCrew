@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 
+import { normalizeCrew } from "../js/group.js";
 import { DEFAULT_START } from "../js/sites.js";
 import { runGeminiPlan } from "./gemini.js";
 
@@ -22,7 +23,7 @@ const ALLOWED_ORIGINS = new Set((env.ALLOWED_ORIGINS ||
   "https://sia-xie-july.github.io,http://localhost:8000,http://127.0.0.1:8000").split(",").map((s) => s.trim()));
 const PER_IP_PER_HOUR = Number(env.PLANS_PER_IP_PER_HOUR || 8);
 const PER_DAY = Number(env.PLANS_PER_DAY || 150);
-const MAX_BODY = 8 * 1024;
+const MAX_BODY = 16 * 1024; // room for a crew of up to 8
 
 let ai = null;
 const gemini = () => (ai ??= env.GEMINI_API_KEY
@@ -113,7 +114,11 @@ export const server = createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" });
       const onEvent = (ev) => res.write(JSON.stringify(ev) + "\n");
       try {
-        await runGeminiPlan({ ai: gemini(), model: MODEL, label: MODEL_LABEL, request, start: cleanStart(body.start), onEvent });
+        await runGeminiPlan({
+          ai: gemini(), model: MODEL, label: MODEL_LABEL, request, start: cleanStart(body.start),
+          maxDrive: body.max_drive_minutes, exclude: Array.isArray(body.exclude) ? body.exclude.map(String) : [],
+          crew: normalizeCrew(body.crew), onEvent,
+        });
       } catch (err) {
         const status = err.status ? ` (${err.status})` : "";
         console.error("plan failed", status, err.message);

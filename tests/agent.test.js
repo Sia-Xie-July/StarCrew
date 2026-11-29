@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { Recorder, buildPlan, fallbackPicks, runPlan } from "../js/agent.js";
+import { planContext } from "../js/core.js";
 import { addDays, tonight } from "../js/time.js";
+import { DARK_WEEK, fakeForecast, realWeather } from "./helpers.js";
 
 const night = addDays(tonight(), 1);
 
@@ -78,15 +80,23 @@ test("local Ollama requests only carry CORS-safe headers", async () => {
 });
 
 test("fallback picks when the model skips submit_plan", async () => {
-  const row = { date: night, site_id: "douglas", usable_windows: [["22:40", "05:10"]] };
-  const rows = [row, { ...row, date: addDays(night, 1) }, { ...row, site_id: "wachusett" }];
-  assert.deepEqual(fallbackPicks(rows).map((p) => [p.night_date, p.site_id]),
-    [[night, "douglas"], [addDays(night, 1), "douglas"], [night, "wachusett"]]);
+  fakeForecast(() => 0);
+  try {
+    const n = DARK_WEEK;
+    const row = { date: n, site_id: "douglas", verdict: "go", usable_windows: [["19:00", "05:00"]] };
+    const rows = [row, { ...row, date: addDays(n, 1) }, { ...row, site_id: "wachusett" }];
+    assert.deepEqual(fallbackPicks(rows).map((p) => [p.night_date, p.site_id]),
+      [[n, "douglas"], [addDays(n, 1), "douglas"], [n, "wachusett"]]);
 
-  const rec = new Recorder();
-  rec.ranking = rows;
-  const plan = await buildPlan(rec, { lat: 42.36, lon: -71.09 });
-  assert.equal(plan.source, "ranking");
-  assert.equal(plan.picks.length, 3);
-  assert.ok(plan.group_message.startsWith("📣"));
+    const rec = new Recorder();
+    rec.ranking = rows;
+    const plan = await buildPlan(rec, planContext({ start: { label: "Cambridge, MA", lat: 42.36, lon: -71.09 } }));
+    assert.equal(plan.status, "ok");
+    assert.equal(plan.source, "ranking");
+    assert.equal(plan.picks.length, 3);
+    assert.ok(plan.group_message.startsWith("📣"));
+    assert.ok(plan.picks[0].snapshot.verdict === "go", "each pick carries a snapshot for the day-of re-check");
+  } finally {
+    realWeather();
+  }
 });

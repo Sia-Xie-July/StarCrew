@@ -7,6 +7,7 @@
 
 import { DEFAULT_MODEL, MODELS, checkKey, isLocal, localModels, runPlan as runAgent } from "./agent.js";
 import { HOSTED_API } from "./config.js";
+import { excludedSites, initCrewUI, resolvedCrew, savePlan } from "./ui-crew.js";
 import { rankNights } from "./planner.js";
 import { DEFAULT_START } from "./sites.js";
 import { geocode } from "./weather.js";
@@ -207,7 +208,7 @@ async function runForecast() {
   btn.disabled = true; btn.textContent = "Loading…";
   try {
     const start = await resolveStart();
-    const r = await rankNights(start.lat, start.lon, +$("max-drive").value || 120, 7);
+    const r = await rankNights(start.lat, start.lon, maxDrive(), 7, undefined, { exclude: excludedSites() });
     renderForecast({ ...r, start });
   } catch (err) {
     showError(err.message);
@@ -218,8 +219,16 @@ async function runForecast() {
 
 const pillClass = (v) => (v.startsWith("go") ? "go" : v.startsWith("maybe") ? "maybe" : "nogo");
 
+const maxDrive = () => Math.max(15, Math.min(300, +$("max-drive").value || 120));
+
 function renderForecast(r) {
   $("forecast-panel").hidden = false;
+  const warn = !r.sites_considered ? `No curated site is within ${maxDrive()} min of ${r.start.label}${r.excluded?.length ? " (after the sites you ruled out)" : ""}. Try a longer drive.`
+    : !r.weather_available ? "The cloud forecast could not be loaded. Darkness and Moon times below are still correct; try again later for the weather."
+    : !r.good_options ? "No good night in the next 7 days: every option is cloudy, moonlit or too short. The table shows the best of the bad options."
+    : "";
+  $("forecast-warning").hidden = !warn;
+  $("forecast-warning").textContent = warn;
   $("forecast-meta").textContent = `— best site per night, ${r.sites_considered} sites within ${$("max-drive").value} min of ${r.start.label}`;
   const rows = r.nights.map((n) => `
     <tr>
@@ -256,8 +265,9 @@ async function runPlan() {
 
   try {
     const start = await resolveStart();
-    if (isHosted()) await runHosted(start);
-    else await runAgent({ apiKey: state.key, request: $("request").value, model: state.model, start, onEvent: handleEvent });
+    const opts = { maxDrive: maxDrive(), exclude: excludedSites(), crew: await resolvedCrew() };
+    if (isHosted()) await runHosted(start, opts);
+    else await runAgent({ apiKey: state.key, request: $("request").value, model: state.model, start, ...opts, onEvent: handleEvent });
   } catch (err) {
     handleEvent({ type: "error", message: err.message });
   } finally {
@@ -267,11 +277,11 @@ async function runPlan() {
 }
 
 /** Run the planner on StarCrew's server (Gemini) and replay its event stream. */
-async function runHosted(start) {
+async function runHosted(start, { maxDrive, exclude, crew }) {
   const res = await fetch(`${HOSTED_API}/api/plan`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code: state.code, request: $("request").value, start }),
+    body: JSON.stringify({ code: state.code, request: $("request").value, start, max_drive_minutes: maxDrive, exclude, crew }),
   });
   if (!res.ok) {
     const { error } = await res.json().catch(() => ({}));
@@ -298,6 +308,7 @@ const TOOL_LABEL = {
   geocode: "Looking up the start point",
   list_dark_sites: "Finding dark sites in range",
   forecast_nights: "Ranking nights × sites (weather + astronomy)",
+  plan_for_group: "Applying the crew's nights, seats and drive limits",
   site_night_detail: "Checking one site in detail",
   submit_plan: "Writing up the plan",
 };
@@ -365,11 +376,23 @@ const fmtDate = (iso, weekday) => {
 
 function renderPlan(plan) {
   $("results").hidden = false;
-  $("result-source").textContent = plan.source === "agent"
+  const STATUS_LABEL = {
+    no_good_night: "No good night in the next 7 days",
+    no_weather: "Cloud forecast unavailable",
+    group_infeasible: "This crew can't go",
+  };
+  $("result-source").textContent = STATUS_LABEL[plan.status] || (plan.source === "agent"
     ? `Chosen by ${modelName(state.model)}`
-    : "Top-ranked by the forecast tool (the model didn't submit picks)";
+    : "Top-ranked by the forecast tool (the model didn't submit picks)");
+  document.querySelector(".hero").classList.toggle("warn", plan.status !== "ok");
   $("summary").textContent = plan.summary;
-  $("group-message").textContent = plan.group_message;
+  $("problems").hidden = !plan.problems?.length;
+  $("problems").innerHTML = (plan.problems || []).map((p) => `<li>${esc(p)}</li>`).join("");
+  $("dropped").hidden = !plan.dropped?.length;
+  $("dropped").textContent = plan.dropped?.length ? `Not shown (failed StarCrew's checks): ${plan.dropped.join("; ")}.` : "";
+  $("save-btn").hidden = plan.status !== "ok" || !plan.picks.length;
+  $("save-btn").onclick = () => savePlan(plan);
+  $("group-message").textContent = plan.group_message || "No message: there is nothing to plan yet.";
 
   $("picks").innerHTML = "";
   plan.picks.forEach((p, i) => {
@@ -389,8 +412,9 @@ function renderPlan(plan) {
         <span>☁ ${d.cloud_pct ?? "—"}${d.cloud_pct == null ? "" : "%"} cloud</span>
         <span>☾ ${d.moon_illumination_pct}% Moon</span>
         <span class="pill ${esc(d.confidence)}">${esc(d.confidence)} confidence</span>
-        <span>🚗 ~${d.drive_minutes_est ?? "?"} min</span>
+        <span>🚗 ~${d.drive_minutes_est ?? "?"} min${d.near_limit ? " · near limit" : ""}</span>
       </div>
+      ${p.carpools?.length ? `<div class="carpool">🚗 ${p.carpools.map(esc).join("<br>🚗 ")}</div>` : ""}
       <ul>${reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       <span class="more">Details & sources →</span>`;
     card.addEventListener("click", () => openDetail(p));
@@ -498,4 +522,5 @@ $("copy-btn").addEventListener("click", () => {
   });
 });
 
+initCrewUI({ maxDrive });
 init();

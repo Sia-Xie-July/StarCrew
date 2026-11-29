@@ -6,7 +6,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 
-import { MAX_ITERATIONS, Recorder, SYSTEM_PROMPT, buildPlan, contextLine, toolSpecs } from "./core.js";
+import { MAX_ITERATIONS, Recorder, SYSTEM_PROMPT, buildPlan, contextLine, planContext, toolSpecs } from "./core.js";
 import { DEFAULT_START } from "./sites.js";
 
 export { Recorder, buildPlan, fallbackPicks } from "./core.js";
@@ -83,14 +83,15 @@ function errorMessage(err, model) {
  * tool_call, tool_result, plan, text, usage, error, done.
  * `clientOptions` is for tests (e.g. a fake fetch).
  */
-export async function runPlan({ apiKey, request, model = DEFAULT_MODEL, start = DEFAULT_START, onEvent, clientOptions = {} }) {
+export async function runPlan({ apiKey, request, model = DEFAULT_MODEL, start = DEFAULT_START, maxDrive, exclude, crew, onEvent, clientOptions = {} }) {
   if (!MODELS[model] && !isLocal(model)) model = DEFAULT_MODEL;
   const rec = new Recorder();
   const emitPending = () => rec.drain().forEach(onEvent);
   const [client, wireModel] = makeClient(apiKey, model, clientOptions);
   const label = MODELS[model] || `${model.slice(LOCAL_PREFIX.length)} (local)`;
 
-  const context = contextLine(start);
+  const ctx = planContext({ start, maxDrive, exclude, crew });
+  const context = contextLine(ctx);
 
   const extra = isLocal(model)
     // Small local models answer faster and stay on task with thinking off.
@@ -103,7 +104,7 @@ export async function runPlan({ apiKey, request, model = DEFAULT_MODEL, start = 
     max_tokens: 16000,
     max_iterations: MAX_ITERATIONS,
     system: SYSTEM_PROMPT,
-    tools: toolSpecs(rec, start).map((t) => betaTool({ name: t.name, description: t.description, inputSchema: t.input_schema, run: t.run })),
+    tools: toolSpecs(rec, ctx).map((t) => betaTool({ name: t.name, description: t.description, inputSchema: t.input_schema, run: t.run })),
     messages: [{ role: "user", content: `${context}\n\nRequest: ${request}` }],
     ...extra,
   });
@@ -130,7 +131,7 @@ export async function runPlan({ apiKey, request, model = DEFAULT_MODEL, start = 
     return;
   }
 
-  const plan = await buildPlan(rec, start);
+  const plan = await buildPlan(rec, ctx);
   emitPending();
   onEvent({ type: "plan", plan });
   onEvent({ type: "text", text: finalText });
