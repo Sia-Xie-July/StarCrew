@@ -6,7 +6,7 @@ import { test } from "node:test";
 process.env.ACCESS_CODE = "test-code";
 process.env.PLANS_PER_IP_PER_HOUR = "2";
 const { generateWithRetry, isTransient, runGeminiPlan } = await import("../server/gemini.js");
-const { server, takeSlot } = await import("../server/index.js");
+const { planErrorMessage, server, takeSlot } = await import("../server/index.js");
 const { addDays, tonight } = await import("../js/time.js");
 
 const night = addDays(tonight(), 1);
@@ -94,4 +94,11 @@ test("Gemini calls retry transient refusals but not real errors", async () => {
   const down = { models: { generateContent: async () => { calls++; throw billing; } } };
   await assert.rejects(generateWithRetry(down, {}, { sleep: async () => {} }), /billing/);
   assert.equal(calls, 4, "gives up after three retries");
+});
+
+test("hosted planner failures tell visitors what still works", () => {
+  const billing = { status: 403, message: "Access requires an eligible paid billing account" };
+  assert.match(planErrorMessage(billing), /unavailable right now.*free forecast and crew check still work/s);
+  assert.match(planErrorMessage({ status: 429 }), /busy/);
+  assert.match(planErrorMessage({ status: 500 }), /\(500\).*own Claude key/s);
 });

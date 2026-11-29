@@ -47,6 +47,16 @@ export function takeSlot(ip, now = Date.now()) {
   return null;
 }
 
+/** What a visitor sees when the hosted model fails. The free modes never depend on it. */
+export function planErrorMessage(err) {
+  const fallback = " The free forecast and crew check still work, or sign in with your own Claude key.";
+  if (err?.status === 403 && /billing account/i.test(err?.message || "")) {
+    return "StarCrew's hosted Gemini model is unavailable right now (Google Cloud is refusing requests for this project's billing account)." + fallback;
+  }
+  if (err?.status === 429) return "Gemini is busy right now. Try again in a minute.";
+  return `The hosted planner failed${err?.status ? ` (${err.status})` : ""}.` + fallback;
+}
+
 function codeOk(code) {
   if (!ACCESS_CODE || typeof code !== "string") return false;
   const a = Buffer.from(code.trim()), b = Buffer.from(ACCESS_CODE);
@@ -122,7 +132,7 @@ export const server = createServer(async (req, res) => {
       } catch (err) {
         const status = err.status ? ` (${err.status})` : "";
         console.error("plan failed", status, err.message);
-        onEvent({ type: "error", message: err.status === 429 ? "Gemini is busy right now. Try again in a minute." : `Planner failed${status}.` });
+        onEvent({ type: "error", message: planErrorMessage(err) });
       }
       return res.end();
     }
