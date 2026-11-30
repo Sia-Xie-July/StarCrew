@@ -26,9 +26,18 @@ const PER_DAY = Number(env.PLANS_PER_DAY || 150);
 const MAX_BODY = 16 * 1024; // room for a crew of up to 8
 
 let ai = null;
-const gemini = () => (ai ??= env.GEMINI_API_KEY
-  ? new GoogleGenAI({ vertexai: true, apiKey: env.GEMINI_API_KEY })
-  : new GoogleGenAI({ vertexai: true, project: env.GOOGLE_CLOUD_PROJECT, location: env.GOOGLE_CLOUD_LOCATION || "global" }));
+// Which Google endpoint serves Gemini, in order of preference:
+// 1. GEMINI_AI_STUDIO_KEY: the Gemini Developer API (Google AI Studio). Has a free tier and needs
+//    no billing account.
+// 2. GEMINI_API_KEY: a Vertex AI API key bound to a service account.
+// 3. Neither: Vertex AI as the Cloud Run service account (no key stored).
+export const geminiBackend = () =>
+  env.GEMINI_AI_STUDIO_KEY ? "ai-studio" : env.GEMINI_API_KEY ? "vertex-key" : "vertex-service-account";
+const gemini = () => (ai ??= {
+  "ai-studio": () => new GoogleGenAI({ apiKey: env.GEMINI_AI_STUDIO_KEY }),
+  "vertex-key": () => new GoogleGenAI({ vertexai: true, apiKey: env.GEMINI_API_KEY }),
+  "vertex-service-account": () => new GoogleGenAI({ vertexai: true, project: env.GOOGLE_CLOUD_PROJECT, location: env.GOOGLE_CLOUD_LOCATION || "global" }),
+}[geminiBackend()]());
 
 // ---------- limits (in memory; deploy with max-instances=1 so they hold) ----------
 const hits = new Map(); // ip -> timestamps of plans in the last hour
@@ -146,5 +155,5 @@ export const server = createServer(async (req, res) => {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (!ACCESS_CODE) console.warn("ACCESS_CODE is not set: every plan request will be refused.");
-  server.listen(PORT, () => console.log(`StarCrew API on :${PORT} (model ${MODEL})`));
+  server.listen(PORT, () => console.log(`StarCrew API on :${PORT} (model ${MODEL}, ${geminiBackend()})`));
 }

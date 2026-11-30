@@ -64,7 +64,7 @@ Method, baselines and limitations: [eval/README.md](eval/README.md). Full tables
 
 | | Access code | Your own Claude key |
 |---|---|---|
-| Model | Gemini 3.8 Flash on Google Vertex AI | Claude Opus 5.5 (Sonnet 5.5, Haiku 5.5 selectable) |
+| Model | Gemini Flash (deployed: Gemini 3.5 Flash via Google AI Studio; set with `GEMINI_MODEL`) | Claude Opus 5.5 (Sonnet 5.5, Haiku 5.5 selectable) |
 | Where the agent runs | StarCrew's API on Google Cloud Run (`server/`) | Entirely in your browser |
 | Who pays | StarCrew's Google Cloud credit | Your Anthropic account |
 | Limits | Access code, 8 plans per hour per visitor, 150 per day | Your own account limits |
@@ -98,9 +98,17 @@ The page loads its libraries from the jsDelivr CDN (pinned versions in the impor
 ### The access-code API (Gemini), locally
 
 ```bash
-cp .env.example .env   # fill in GEMINI_API_KEY (a Vertex AI key) and ACCESS_CODE; .env is git-ignored
+cp .env.example .env   # fill in a Gemini key and ACCESS_CODE; .env is git-ignored
 npm run dev            # API on http://localhost:8080
 ```
+
+The server can reach Gemini three ways, chosen by which variable is set:
+
+| Variable | Endpoint | Notes |
+|---|---|---|
+| `GEMINI_AI_STUDIO_KEY` | Gemini Developer API ([Google AI Studio](https://aistudio.google.com/apikey)) | Free tier with rate limits; no billing account needed |
+| `GEMINI_API_KEY` | Vertex AI, with a key bound to a service account | Needs a paid Google Cloud billing account |
+| neither | Vertex AI as the Cloud Run service account | No key stored; needs a paid billing account |
 
 A page opened from `localhost` talks to this local API (see `js/config.js`).
 
